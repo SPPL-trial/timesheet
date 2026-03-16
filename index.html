@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corporate Timesheet Portal</title>
+    <style>
+        /* --- CSS STYLING (Same as before) --- */
+        :root { --primary: #0056b3; --secondary: #e9ecef; --text-dark: #333; --bg-color: #f4f7f6; --danger: #dc3545; --success: #28a745; --white: #ffffff; --border: #ccc; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; }
+        body { background-color: var(--bg-color); color: var(--text-dark); line-height: 1.6; padding: 20px; }
+        .container { max-width: 1200px; margin: auto; background: var(--white); padding: 30px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
+        h2, h3 { color: var(--primary); margin-bottom: 20px; border-bottom: 2px solid var(--secondary); padding-bottom: 10px; }
+        .form-group { margin-bottom: 15px; }
+        .form-row { display: flex; gap: 15px; flex-wrap: wrap; }
+        .form-row > div { flex: 1; min-width: 200px; }
+        label { display: block; margin-bottom: 5px; font-weight: 600; }
+        input, select { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; }
+        input[readonly] { background-color: var(--secondary); cursor: not-allowed; }
+        button { padding: 10px 20px; background-color: var(--primary); color: var(--white); border: none; border-radius: 4px; cursor: pointer; font-size: 14px; font-weight: 600; transition: background 0.3s; }
+        button:hover { background-color: #004494; }
+        button.btn-danger { background-color: var(--danger); }
+        button.btn-danger:hover { background-color: #c82333; }
+        button.btn-small { padding: 5px 10px; font-size: 12px; }
+        .nav-buttons { display: flex; justify-content: space-between; margin-bottom: 20px; }
+        .table-responsive { overflow-x: auto; margin-top: 20px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        table, th, td { border: 1px solid var(--border); }
+        th, td { padding: 12px; text-align: left; }
+        th { background-color: var(--primary); color: var(--white); }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        .alert { padding: 10px; margin-bottom: 15px; border-radius: 4px; display: none; }
+        .alert-error { background-color: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        .alert-success { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .hidden { display: none !important; }
+        .summary-box { background: var(--secondary); padding: 15px; border-radius: 4px; margin-bottom: 20px; font-weight: bold; }
+        .login-box { max-width: 400px; margin: 50px auto; }
+        .toggle-admin { text-align: center; margin-top: 20px; font-size: 12px; cursor: pointer; color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <div id="login-section" class="container login-box">
+        <h2>Employee Login</h2>
+        <div id="login-error" class="alert alert-error"></div>
+        
+        <div id="emp-login-form">
+            <div class="form-group">
+                <label>Employee Code</label>
+                <input type="text" id="login-emp-code" placeholder="e.g., EMP001" oninput="verifyEmployeeCode()">
+            </div>
+            <div class="form-group hidden" id="login-details-group">
+                <label>Name</label>
+                <input type="text" id="login-emp-name" readonly>
+                <label style="margin-top:10px;">Department</label>
+                <input type="text" id="login-emp-dept" readonly>
+                <label style="margin-top:10px;">Passcode</label>
+                <input type="password" id="login-passcode" placeholder="Enter 4-digit passcode">
+            </div>
+            <button id="btn-emp-login" class="hidden" onclick="processEmployeeLogin()" style="width: 100%; margin-top: 10px;">Login</button>
+        </div>
+
+        <div id="admin-login-form" class="hidden">
+            <div class="form-group">
+                <label>Admin Passcode</label>
+                <input type="password" id="login-admin-passcode" placeholder="Enter admin passcode (admin123)">
+            </div>
+            <button onclick="processAdminLogin()" style="width: 100%;">Access Admin Panel</button>
+        </div>
+
+        <div class="toggle-admin" onclick="toggleLoginMode()">Toggle Admin Login</div>
+    </div>
+
+    <div id="employee-section" class="container hidden">
+        <div class="nav-buttons">
+            <h2 id="emp-welcome">Welcome</h2>
+            <button onclick="logout()">Logout</button>
+        </div>
+
+        <div class="summary-box" id="daily-summary">Today's Total Hours: 0.00</div>
+        <div id="emp-alert" class="alert"></div>
+
+        <h3>Timesheet Entry</h3>
+        <input type="hidden" id="entry-id">
+        <div class="form-row">
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="ts-date" required>
+            </div>
+            <div class="form-group">
+                <label>Project</label>
+                <select id="ts-project" required>
+                    <option value="">Select Project...</option>
+                    <option value="Project Alpha">Project Alpha</option>
+                    <option value="Project Beta">Project Beta</option>
+                    <option value="Internal Ops">Internal Ops</option>
+                    <option value="Client Support">Client Support</option>
+                </select>
+            </div>
+        </div>
+        <div class="form-group">
+            <label>Task Description</label>
+            <input type="text" id="ts-task" placeholder="What did you work on?" required>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>Start Time</label>
+                <input type="time" id="ts-start" required>
+            </div>
+            <div class="form-group">
+                <label>End Time</label>
+                <input type="time" id="ts-end" required>
+            </div>
+            <div class="form-group">
+                <label>Break Time (Minutes)</label>
+                <input type="number" id="ts-break" value="0" min="0" required>
+            </div>
+        </div>
+        <button id="btn-save-entry" onclick="saveTimesheetEntry()">Save Entry</button>
+        <button id="btn-cancel-edit" class="btn-danger hidden" onclick="resetForm()">Cancel Edit</button>
+
+        <h3 style="margin-top: 40px;">My Recent Entries</h3>
+        <div class="table-responsive">
+            <table id="emp-table">
+                <thead>
+                    <tr><th>Date</th><th>Project</th><th>Task</th><th>Start</th><th>End</th><th>Break (m)</th><th>Net Hours</th><th>Actions</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="admin-section" class="container hidden">
+        <div class="nav-buttons">
+            <h2>Admin Dashboard</h2>
+            <div>
+                <button onclick="exportToCSV()" style="margin-right: 10px; background-color: var(--success);">Export to Excel/CSV</button>
+                <button onclick="logout()">Logout</button>
+            </div>
+        </div>
+
+        <h3>Filter Entries</h3>
+        <div class="form-row" style="background: var(--secondary); padding: 15px; border-radius: 4px;">
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" id="filter-date" onchange="renderAdminTable()">
+            </div>
+            <div class="form-group">
+                <label>Employee Code</label>
+                <input type="text" id="filter-emp" placeholder="e.g., EMP001" oninput="renderAdminTable()">
+            </div>
+            <div class="form-group">
+                <label>Department</label>
+                <select id="filter-dept" onchange="renderAdminTable()">
+                    <option value="">All</option>
+                    <option value="Engineering">Engineering</option>
+                    <option value="Design">Design</option>
+                    <option value="QA">QA</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Project</label>
+                <input type="text" id="filter-project" placeholder="Project Name" oninput="renderAdminTable()">
+            </div>
+        </div>
+
+        <h3 style="margin-top: 20px;">All Timesheet Entries</h3>
+        <div class="table-responsive">
+            <table id="admin-table">
+                <thead>
+                    <tr><th>Date</th><th>Emp Code</th><th>Name</th><th>Dept</th><th>Project</th><th>Task</th><th>Start</th><th>End</th><th>Break</th><th>Total Hrs</th></tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        /* --- JAVASCRIPT LOGIC (Server Fetch Integration) --- */
+        const API_URL = 'http://localhost:8080/api';
+        
+        let currentUser = null; 
+        let currentTimesheets = []; // Cached data for rendering
+
+        // --- AUTHENTICATION ---
+        function toggleLoginMode() {
+            document.getElementById('emp-login-form').classList.toggle('hidden');
+            document.getElementById('admin-login-form').classList.toggle('hidden');
+            document.querySelector('#login-section h2').innerText = document.getElementById('emp-login-form').classList.contains('hidden') ? "Admin Login" : "Employee Login";
+            hideError();
+        }
+
+        async function verifyEmployeeCode() {
+            const codeInput = document.getElementById('login-emp-code').value.trim().toUpperCase();
+            if (codeInput.length < 6) return; // Wait until they type a full code
+            
+            try {
+                const response = await fetch(`${API_URL}/verify`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ code: codeInput })
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    document.getElementById('login-emp-name').value = data.name;
+                    document.getElementById('login-emp-dept').value = data.department;
+                    document.getElementById('login-details-group').classList.remove('hidden');
+                    document.getElementById('btn-emp-login').classList.remove('hidden');
+                    hideError();
+                } else {
+                    document.getElementById('login-details-group').classList.add('hidden');
+                    document.getElementById('btn-emp-login').classList.add('hidden');
+                }
+            } catch (err) {
+                console.error("Server connection error:", err);
+            }
+        }
+
+        async function processEmployeeLogin() {
+            const code = document.getElementById('login-emp-code').value.trim().toUpperCase();
+            const passcode = document.getElementById('login-passcode').value.trim();
+
+            const res = await fetch(`${API_URL}/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ code, passcode })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                currentUser = data.user;
+                document.getElementById('ts-date').valueAsDate = new Date();
+                switchView('employee-section');
+                document.getElementById('emp-welcome').innerText = `Welcome, ${currentUser.name} (${currentUser.department})`;
+                fetchTimesheets(currentUser.code);
+            } else {
+                showError("Invalid Passcode.");
+            }
+        }
+
+        async function processAdminLogin() {
+            const passcode = document.getElementById('login-admin-passcode').value.trim();
+            const res = await fetch(`${API_URL}/admin-login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ passcode })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                switchView('admin-section');
+                fetchTimesheets(); // fetch all for admin
+            } else {
+                showError("Invalid Admin Passcode.");
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            document.querySelectorAll('input').forEach(input => input.value = '');
+            document.getElementById('login-details-group').classList.add('hidden');
+            document.getElementById('btn-emp-login').classList.add('hidden');
+            switchView('login-section');
+        }
+
+        function switchView(viewId) {
+            ['login-section', 'employee-section', 'admin-section'].forEach(id => {
+                document.getElementById(id).classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        }
+
+        // --- MATH & LOGIC ---
+        function timeToMinutes(timeStr) {
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            return (hours * 60) + minutes;
+        }
+
+        function validateShift(startStr, endStr) {
+            const startMins = timeToMinutes(startStr);
+            const endMins = timeToMinutes(endStr);
+            if (startMins >= endMins) return "Start time must be before end time.";
+            if (startMins < (8 * 60) || endMins > (18 * 60)) return "Entries only allowed between 8:00 AM and 6:00 PM.";
+            return null;
+        }
+
+        function calculateNetHours(startStr, endStr, breakMins) {
+            const totalMins = timeToMinutes(endStr) - timeToMinutes(startStr);
+            return Math.max(0, ((totalMins - parseInt(breakMins)) / 60)).toFixed(2);
+        }
+
+        // --- TIMESHEET CRUD ---
+        async function fetchTimesheets(empCode = null) {
+            const url = empCode ? `${API_URL}/timesheets?empCode=${empCode}` : `${API_URL}/timesheets`;
+            const res = await fetch(url);
+            currentTimesheets = await res.json();
+            
+            if (empCode) renderEmployeeTable();
+            else renderAdminTable();
+        }
+
+        async function saveTimesheetEntry() {
+            const id = document.getElementById('entry-id').value;
+            const payload = {
+                empCode: currentUser.code,
+                empName: currentUser.name,
+                department: currentUser.department,
+                date: document.getElementById('ts-date').value,
+                project: document.getElementById('ts-project').value,
+                task: document.getElementById('ts-task').value,
+                startTime: document.getElementById('ts-start').value,
+                endTime: document.getElementById('ts-end').value,
+                breakTime: document.getElementById('ts-break').value,
+            };
+
+            if(Object.values(payload).some(v => v === "")) {
+                showAlert('emp-alert', 'Please fill all fields.', 'error');
+                return;
+            }
+
+            const validationMsg = validateShift(payload.startTime, payload.endTime);
+            if (validationMsg) {
+                showAlert('emp-alert', validationMsg, 'error');
+                return;
+            }
+
+            payload.netHours = calculateNetHours(payload.startTime, payload.endTime, payload.breakTime);
+
+            const method = id ? 'PUT' : 'POST';
+            const endpoint = id ? `${API_URL}/timesheets/${id}` : `${API_URL}/timesheets`;
+
+            const res = await fetch(endpoint, {
+                method: method,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            if (res.ok) {
+                showAlert('emp-alert', 'Entry saved successfully.', 'success');
+                resetForm();
+                fetchTimesheets(currentUser.code);
+            }
+        }
+
+        async function deleteEntry(id) {
+            if (confirm("Are you sure you want to delete this entry?")) {
+                await fetch(`${API_URL}/timesheets/${id}`, { method: 'DELETE' });
+                fetchTimesheets(currentUser.code);
+                showAlert('emp-alert', 'Entry deleted.', 'success');
+            }
+        }
+
+        // --- UI RENDERING ---
+        function renderEmployeeTable() {
+            const tbody = document.querySelector('#emp-table tbody');
+            tbody.innerHTML = '';
+            
+            const myEntries = currentTimesheets.sort((a, b) => new Date(b.date) - new Date(a.date));
+            let todayTotal = 0;
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            myEntries.forEach(entry => {
+                if (entry.date === todayStr) todayTotal += parseFloat(entry.netHours);
+                tbody.innerHTML += `<tr>
+                    <td>${entry.date}</td><td>${entry.project}</td><td>${entry.task}</td>
+                    <td>${entry.startTime}</td><td>${entry.endTime}</td><td>${entry.breakTime}</td>
+                    <td><strong>${entry.netHours}</strong></td>
+                    <td>
+                        <button class="btn-small" onclick="editEntry(${entry.id})">Edit</button>
+                        <button class="btn-small btn-danger" onclick="deleteEntry(${entry.id})">Del</button>
+                    </td>
+                </tr>`;
+            });
+            document.getElementById('daily-summary').innerText = `Today's Total Hours: ${todayTotal.toFixed(2)}`;
+        }
+
+        function editEntry(id) {
+            const entry = currentTimesheets.find(t => t.id === id);
+            if (!entry) return;
+            document.getElementById('entry-id').value = entry.id;
+            document.getElementById('ts-date').value = entry.date;
+            document.getElementById('ts-project').value = entry.project;
+            document.getElementById('ts-task').value = entry.task;
+            document.getElementById('ts-start').value = entry.startTime;
+            document.getElementById('ts-end').value = entry.endTime;
+            document.getElementById('ts-break').value = entry.breakTime;
+
+            document.getElementById('btn-save-entry').innerText = "Update Entry";
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            window.scrollTo(0, 0);
+        }
+
+        function resetForm() {
+            document.getElementById('entry-id').value = '';
+            document.getElementById('ts-project').value = '';
+            document.getElementById('ts-task').value = '';
+            document.getElementById('ts-start').value = '';
+            document.getElementById('ts-end').value = '';
+            document.getElementById('ts-break').value = '0';
+            document.getElementById('btn-save-entry').innerText = "Save Entry";
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+        }
+
+        function renderAdminTable() {
+            const tbody = document.querySelector('#admin-table tbody');
+            tbody.innerHTML = '';
+            
+            const fDate = document.getElementById('filter-date').value;
+            const fEmp = document.getElementById('filter-emp').value.trim().toUpperCase();
+            const fDept = document.getElementById('filter-dept').value;
+            const fProj = document.getElementById('filter-project').value.trim().toLowerCase();
+
+            const filteredData = currentTimesheets.filter(t => {
+                return (fDate === "" || t.date === fDate) &&
+                       (fEmp === "" || t.empCode.includes(fEmp)) &&
+                       (fDept === "" || t.department === fDept) &&
+                       (fProj === "" || t.project.toLowerCase().includes(fProj));
+            }).sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            filteredData.forEach(entry => {
+                tbody.innerHTML += `<tr>
+                    <td>${entry.date}</td><td>${entry.empCode}</td><td>${entry.empName}</td>
+                    <td>${entry.department}</td><td>${entry.project}</td><td>${entry.task}</td>
+                    <td>${entry.startTime}</td><td>${entry.endTime}</td><td>${entry.breakTime}</td>
+                    <td><strong>${entry.netHours}</strong></td>
+                </tr>`;
+            });
+        }
+
+        function exportToCSV() {
+            const data = currentTimesheets; // You can filter this similar to renderAdminTable if desired
+            if (data.length === 0) return alert("No data to export.");
+
+            let csv = "data:text/csv;charset=utf-8,Date,Employee Code,Employee Name,Department,Project,Task,Start Time,End Time,Break Minutes,Total Work Hours\n";
+            data.forEach(r => {
+                const safeTask = r.task.replace(/"/g, '""'); 
+                csv += `"${r.date}","${r.empCode}","${r.empName}","${r.department}","${r.project}","${safeTask}","${r.startTime}","${r.endTime}","${r.breakTime}","${r.netHours}"\n`;
+            });
+
+            const link = document.createElement("a");
+            link.setAttribute("href", encodeURI(csv));
+            link.setAttribute("download", `Export_${new Date().toISOString().split('T')[0]}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showError(msg) { document.getElementById('login-error').innerText = msg; document.getElementById('login-error').style.display = 'block'; }
+        function hideError() { document.getElementById('login-error').style.display = 'none'; }
+        function showAlert(id, msg, type) { const el = document.getElementById(id); el.innerText = msg; el.className = `alert alert-${type}`; el.style.display = 'block'; setTimeout(() => el.style.display = 'none', 4000); }
+    </script>
+</body>
+</html>
